@@ -1,0 +1,9 @@
+ollama>=0.6
+faster-whisper>=1.2
+openwakeword>=0.6
+onnxruntime>=1.20
+sounddevice>=0.5
+numpy>=2.0
+pywebview>=6.0
+psutil>=7.0
+python-dotenv>=1.0

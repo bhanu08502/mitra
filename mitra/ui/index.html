@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mitra</title>
+<style>
+  :root {
+    --bg: #02070d;
+    --line: rgba(64, 200, 255, 0.14);
+    --accent: #3fd0ff;
+    --accent-dim: rgba(63, 208, 255, 0.55);
+    --text: #cfefff;
+    --muted: #5f8aa0;
+    --warn: #ffb547;
+    --err: #ff5c6c;
+    /* Everything is sized in rem, and rem follows the window size. */
+    font-size: clamp(11px, 0.45vw + 0.35vh + 4px, 18px);
+    --pad: clamp(12px, 1.6vw, 32px);
+    --left: clamp(190px, 19vw, 340px);
+    --right: clamp(240px, 26vw, 480px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(ellipse at 50% 45%, rgba(20, 90, 130, 0.25), transparent 60%),
+      linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 3.4rem 3.4rem,
+      linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 3.4rem 3.4rem,
+      var(--bg);
+    color: var(--text);
+    font: 1rem/1.5 "SF Mono", ui-monospace, Menlo, monospace;
+    letter-spacing: 0.04em;
+    display: grid;
+    grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+    grid-template-rows: 4.6rem minmax(0, 1fr) 5.6rem;
+    grid-template-areas: "top top top" "left core right" "left input right";
+    user-select: none;
+  }
+  header {
+    grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: 0 var(--pad); border-bottom: 1px solid var(--line); min-width: 0;
+  }
+  .brand { font-size: 1.4rem; letter-spacing: 0.6em; color: var(--accent); text-shadow: 0 0 12px var(--accent-dim); white-space: nowrap; }
+  .brand small { font-size: 0.75rem; letter-spacing: 0.25em; color: var(--muted); margin-left: 0.3em; }
+  .hud-right { display: flex; align-items: center; gap: 1.4rem; min-width: 0; }
+  #hclock { display: none; color: var(--accent); font-size: 1.1rem; letter-spacing: 0.1em; }
+  #status { color: var(--muted); font-size: 0.9rem; letter-spacing: 0.2em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status b { color: var(--accent); font-weight: normal; }
+
+  .panel { padding: var(--pad); border-color: var(--line); border-style: solid; overflow: hidden; background: rgba(2, 7, 13, 0.72); min-width: 0; min-height: 0; }
+  aside.left { grid-area: left; border-width: 0 1px 0 0; display: flex; flex-direction: column; gap: 2rem; overflow-y: auto; }
+  aside.right { grid-area: right; border-width: 0 0 0 1px; display: flex; flex-direction: column; }
+  h3 { font-size: 0.75rem; font-weight: normal; letter-spacing: 0.3em; color: var(--muted); margin-bottom: 0.9rem; }
+
+  #clock { font-size: 3.4rem; line-height: 1.1; color: var(--accent); text-shadow: 0 0 16px var(--accent-dim); letter-spacing: 0.06em; }
+  #date { color: var(--muted); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.15em; }
+
+  .meter { margin-bottom: 1.05rem; }
+  .meter .row { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.4rem; }
+  .meter .row span:last-child { color: var(--text); }
+  .bar { height: 0.3rem; background: rgba(63, 208, 255, 0.1); position: relative; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); box-shadow: 0 0 8px var(--accent); transition: width .8s ease; }
+
+  #tools { display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.85rem; color: var(--muted); }
+  #tools div { border-left: 2px solid var(--accent-dim); padding-left: 0.6rem; animation: fade .4s; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tools div b { color: var(--accent); font-weight: normal; }
+
+  main { grid-area: core; position: relative; min-width: 0; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  #hint {
+    position: absolute; bottom: 1rem; left: 0; right: 0; padding: 0 1rem; text-align: center; pointer-events: none;
+    color: var(--muted); font-size: 0.85rem; letter-spacing: 0.25em; text-transform: uppercase;
+  }
+  #hint b { color: var(--accent); font-weight: normal; }
+
+  #log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1.1rem; padding-right: 0.5rem; user-select: text; }
+  #log::-webkit-scrollbar { width: 3px; }
+  #log::-webkit-scrollbar-thumb { background: var(--accent-dim); }
+  .msg { animation: fade .35s; }
+  .msg .who { font-size: 0.75rem; letter-spacing: 0.25em; color: var(--muted); margin-bottom: 0.2rem; }
+  .msg .text { font-size: 1rem; overflow-wrap: anywhere; }
+  .msg.user .text { color: #ffffff; }
+  .msg.assistant .text { color: var(--accent); }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+
+  form { grid-area: input; display: flex; gap: 0.75rem; align-items: center; padding: 0 var(--pad); min-width: 0; }
+  input {
+    flex: 1; min-width: 0; background: rgba(63, 208, 255, 0.05); border: 1px solid var(--line);
+    color: var(--text); font: inherit; padding: 0.9rem 1.2rem; outline: none;
+  }
+  input:focus { border-color: var(--accent-dim); box-shadow: 0 0 12px rgba(63, 208, 255, 0.15); }
+  input::placeholder { color: var(--muted); }
+  button {
+    background: transparent; border: 1px solid var(--line); color: var(--accent); font: inherit;
+    padding: 0.9rem 1.05rem; cursor: pointer; letter-spacing: 0.15em; font-size: 0.85rem; white-space: nowrap;
+  }
+  button:hover { border-color: var(--accent); box-shadow: 0 0 10px rgba(63, 208, 255, 0.25); }
+  button.on { color: var(--err); border-color: var(--err); }
+
+  /* Medium windows: drop the left HUD, the clock moves into the header. */
+  @media (max-width: 1000px) {
+    body { grid-template-columns: minmax(0, 1fr) var(--right);
+           grid-template-areas: "top top" "core right" "input right"; }
+    aside.left { display: none; }
+    #hclock { display: block; }
+  }
+  /* Narrow windows: stack the reactor above the transcript. */
+  @media (max-width: 680px) {
+    :root { --right: 100%; }
+    body { grid-template-columns: minmax(0, 1fr);
+           grid-template-rows: 4rem minmax(0, 1.4fr) minmax(0, 1fr) 4.8rem;
+           grid-template-areas: "top" "core" "right" "input"; }
+    aside.right { border-width: 1px 0 0 0; }
+    .brand small { display: none; }
+  }
+  /* Short windows: tighten vertical space. */
+  @media (max-height: 560px) {
+    body { grid-template-rows: 3.4rem minmax(0, 1fr) 4.4rem; }
+    #hint { bottom: 0.4rem; }
+  }
+  @media (max-height: 560px) and (max-width: 680px) {
+    body { grid-template-rows: 3.4rem minmax(0, 1.4fr) minmax(0, 1fr) 4rem; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand" id="brand">MITRA<small>ONLINE ASSISTANT</small></div>
+    <div class="hud-right">
+      <div id="status">Booting</div>
+      <div id="hclock">--:--</div>
+    </div>
+  </header>
+
+  <aside class="panel left">
+    <section>
+      <div id="clock">--:--</div>
+      <div id="date"></div>
+    </section>
+    <section>
+      <h3>SYSTEMS</h3>
+      <div class="meter" id="m-cpu"><div class="row"><span>CPU</span><span>–</span></div><div class="bar"><i></i></div></div>
+      <div class="meter" id="m-mem"><div class="row"><span>MEMORY</span><span>–</span></div><div class="bar"><i></i></div></div>
+      <div class="meter" id="m-disk"><div class="row"><span>DISK</span><span>–</span></div><div class="bar"><i></i></div></div>
+      <div class="meter" id="m-bat"><div class="row"><span>POWER</span><span>–</span></div><div class="bar"><i></i></div></div>
+    </section>
+    <section>
+      <h3>ACTIONS</h3>
+      <div id="tools"></div>
+    </section>
+  </aside>
+
+  <main>
+    <canvas id="core" title="Click to talk · click again to interrupt"></canvas>
+    <div id="hint">Starting up…</div>
+  </main>
+
+  <aside class="panel right">
+    <h3>TRANSCRIPT</h3>
+    <div id="log"></div>
+  </aside>
+
+  <form id="form" autocomplete="off">
+    <input id="cmd" placeholder="Type a command, or just talk…">
+    <button type="button" id="talk">TALK</button>
+    <button type="button" id="mute">MUTE</button>
+  </form>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const api = () => (window.pywebview && window.pywebview.api) || {};
+
+const STATES = {
+  booting:   { label: "Booting",   color: [63, 208, 255], speed: 0.4 },
+  idle:      { label: "Standing by", color: [63, 208, 255], speed: 0.25 },
+  listening: { label: "Listening", color: [140, 240, 255], speed: 0.6 },
+  thinking:  { label: "Thinking",  color: [255, 181, 71], speed: 2.2 },
+  speaking:  { label: "Speaking",  color: [63, 208, 255], speed: 0.8 },
+  muted:     { label: "Muted",     color: [95, 138, 160], speed: 0.1 },
+  error:     { label: "Error",     color: [255, 92, 108], speed: 0.1 },
+};
+let state = "booting", level = 0, targetLevel = 0, wakeName = "Hey Jarvis", botName = "MITRA";
+let color = [...STATES.booting.color];
+
+// ---------------------------------------------------------- events from Python
+window.mitra = {
+  on(e) {
+    switch (e.type) {
+      case "state": {
+        state = e.state;
+        const s = STATES[state] || STATES.idle;
+        $("#status").innerHTML = e.detail ? `${s.label} · <b>${escape(e.detail)}</b>` : s.label;
+        $("#hint").innerHTML = hintFor(state, e.detail);
+        if (state !== "listening") targetLevel = 0;
+        break;
+      }
+      case "ready":
+        wakeName = e.wake;
+        botName = e.name.toUpperCase();
+        $("#brand").innerHTML = `${escape(e.name.toUpperCase())}<small>${escape(e.model)}</small>`;
+        break;
+      case "level": targetLevel = e.value; break;
+      case "transcript": addMsg(e.role, e.text); break;
+      case "tool": addTool(e.name, e.args); break;
+      case "stats": setStats(e); break;
+    }
+  },
+};
+
+function hintFor(s, detail) {
+  if (s === "idle") return `Say <b>“${wakeName}”</b> or click the core`;
+  if (s === "listening") return "Go ahead, I'm listening";
+  if (s === "speaking") return "Click the core to interrupt";
+  if (s === "muted") return "Microphone muted · wake word off";
+  if (s === "error") return `<b style="color:var(--err)">${escape(detail || "Something went wrong")}</b>`;
+  if (s === "booting") return escape(detail || "Starting up…");
+  return "";
+}
+
+function escape(t) { const d = document.createElement("div"); d.textContent = t ?? ""; return d.innerHTML; }
+
+function addMsg(role, text) {
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  el.innerHTML = `<div class="who">${role === "user" ? "YOU" : escape(botName)} · ${new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</div><div class="text"></div>`;
+  el.querySelector(".text").textContent = text;
+  const log = $("#log");
+  log.appendChild(el);
+  while (log.children.length > 60) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+
+function addTool(name, args) {
+  const el = document.createElement("div");
+  const a = Object.values(args || {}).map(String).join(", ");
+  el.innerHTML = `<b>${escape(name.replace(/_/g, " "))}</b> ${escape(a)}`;
+  const box = $("#tools");
+  box.prepend(el);
+  while (box.children.length > 6) box.lastChild.remove();
+}
+
+function setMeter(id, pct, label) {
+  const m = $(id);
+  m.querySelector(".row span:last-child").textContent = label;
+  m.querySelector("i").style.width = `${Math.max(0, Math.min(100, pct))}%`;
+}
+function setStats(s) {
+  setMeter("#m-cpu", s.cpu, `${Math.round(s.cpu)}%`);
+  setMeter("#m-mem", s.mem, `${Math.round(s.mem)}%`);
+  setMeter("#m-disk", s.disk, `${Math.round(s.disk)}%`);
+  if (s.battery == null) setMeter("#m-bat", 100, "AC");
+  else setMeter("#m-bat", s.battery, `${s.battery}%${s.charging ? " ⚡" : ""}`);
+}
+
+// ---------------------------------------------------------- clock
+function tick() {
+  const d = new Date();
+  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  $("#clock").textContent = hm;
+  $("#hclock").textContent = hm;
+  $("#date").textContent = d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+tick(); setInterval(tick, 1000);
+
+// ---------------------------------------------------------- input
+$("#form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const t = $("#cmd").value.trim();
+  if (t) { api().submit?.(t); $("#cmd").value = ""; }
+});
+$("#talk").onclick = () => api().activate?.();
+$("#core").onclick = () => api().activate?.();
+$("#mute").onclick = async () => {
+  const muted = await api().toggle_mute?.();
+  $("#mute").classList.toggle("on", !!muted);
+  $("#mute").textContent = muted ? "UNMUTE" : "MUTE";
+};
+document.addEventListener("keydown", (ev) => {
+  // Space (outside the text box) = talk; Escape = interrupt
+  if (ev.target === $("#cmd")) return;
+  if (ev.code === "Space" || ev.code === "Escape") { ev.preventDefault(); api().activate?.(); }
+});
+
+// ---------------------------------------------------------- the reactor
+const cv = $("#core"), g = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+new ResizeObserver(resize).observe(cv.parentElement); resize();
+
+const rgba = (c, a) => `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+let t = 0, spin = 0, K = 1;  // K scales line weights with reactor size
+
+function arc(r, start, len, width, alpha, dash) {
+  g.beginPath();
+  g.setLineDash(dash || []);
+  g.lineWidth = width * K;
+  g.strokeStyle = rgba(color, alpha);
+  g.arc(0, 0, r, start, start + len);
+  g.stroke();
+  g.setLineDash([]);
+}
+
+function frame() {
+  const s = STATES[state] || STATES.idle;
+  for (let i = 0; i < 3; i++) color[i] += (s.color[i] - color[i]) * 0.08;
+  if (state === "speaking") targetLevel = 0.25 + 0.35 * Math.abs(Math.sin(t * 7) * Math.sin(t * 2.3 + 1));
+  level += (targetLevel - level) * 0.25;
+  t += 1 / 60; spin += s.speed / 60;
+
+  g.clearRect(0, 0, W, H);
+  const hintSpace = parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.4;
+  const R = Math.max(30, Math.min(W * 0.4, (H - hintSpace) * 0.42));
+  K = Math.max(0.5, Math.min(2, R / 250));
+  g.save();
+  g.translate(W / 2, (H - hintSpace) / 2 + 4);
+  g.shadowColor = rgba(color, 0.9);
+  g.shadowBlur = 14 * K;
+
+  // outer tick ring
+  g.save(); g.rotate(-spin * 0.3);
+  for (let i = 0; i < 120; i++) {
+    const a = (i / 120) * Math.PI * 2, long = i % 10 === 0;
+    g.strokeStyle = rgba(color, long ? 0.7 : 0.25);
+    g.lineWidth = (long ? 2 : 1) * K;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * R * 1.02, Math.sin(a) * R * 1.02);
+    g.lineTo(Math.cos(a) * R * (long ? 1.09 : 1.05), Math.sin(a) * R * (long ? 1.09 : 1.05));
+    g.stroke();
+  }
+  g.restore();
+
+  // rotating segmented rings
+  g.save(); g.rotate(spin);
+  for (let i = 0; i < 3; i++) arc(R * 0.92, i * (Math.PI * 2 / 3), Math.PI / 2.2, 3, 0.85);
+  g.restore();
+
+  g.save(); g.rotate(-spin * 1.6);
+  arc(R * 0.8, 0, Math.PI * 2, 1.5, 0.35, [4, 8]);
+  for (let i = 0; i < 4; i++) arc(R * 0.74, i * Math.PI / 2 + 0.3, Math.PI / 5, 6, 0.55);
+  g.restore();
+
+  g.save(); g.rotate(spin * 2.4);
+  arc(R * 0.62, 0, Math.PI * 1.3, 1.5, 0.6);
+  arc(R * 0.58, Math.PI, Math.PI * 0.6, 1, 0.4);
+  g.restore();
+
+  // audio-reactive wave ring
+  g.beginPath();
+  const base = R * 0.46, pts = 140;
+  for (let i = 0; i <= pts; i++) {
+    const a = (i / pts) * Math.PI * 2;
+    const n = Math.sin(a * 6 + t * 3) * 0.5 + Math.sin(a * 11 - t * 5) * 0.3 + Math.sin(a * 17 + t * 7) * 0.2;
+    const r = base + n * (2 + level * R * 0.22);
+    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.lineWidth = 2 * K;
+  g.strokeStyle = rgba(color, 0.9);
+  g.stroke();
+
+  // core
+  const pulse = 1 + Math.sin(t * 2) * 0.03 + level * 0.25;
+  const core = R * 0.3 * pulse;
+  const grad = g.createRadialGradient(0, 0, 0, 0, 0, core);
+  grad.addColorStop(0, "rgba(255,255,255,0.95)");
+  grad.addColorStop(0.25, rgba(color, 0.9));
+  grad.addColorStop(1, rgba(color, 0));
+  g.shadowBlur = 40 * K;
+  g.fillStyle = grad;
+  g.beginPath(); g.arc(0, 0, core, 0, Math.PI * 2); g.fill();
+
+  // thinking: orbiting dots
+  if (state === "thinking") {
+    for (let i = 0; i < 3; i++) {
+      const a = spin * 2 + i * (Math.PI * 2 / 3);
+      g.fillStyle = rgba(color, 0.95);
+      g.beginPath(); g.arc(Math.cos(a) * R * 0.68, Math.sin(a) * R * 0.68, 4 * K, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  g.restore();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
